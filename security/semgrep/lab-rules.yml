@@ -1,0 +1,16 @@
+rules:
+  - id: lab-roundcube-sqli
+    mode: taint
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Donnee utilisateur ($_GET/$_POST) utilisee dans une requete SQL sans
+      parametrage. Utiliser des placeholders (?) avec $db->query().
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 Injection"
+    pattern-sources:
+      - pattern: $_GET[...]
+      - pattern: $_POST[...]
+    pattern-sinks:
+      - pattern: $DB->query(...)
