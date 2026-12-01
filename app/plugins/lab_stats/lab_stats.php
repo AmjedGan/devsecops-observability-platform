@@ -27,7 +27,9 @@ class lab_stats extends rcube_plugin
 
     public function handle_request()
     {
-        $domain = rcube_utils::get_input_value('domain', rcube_utils::INPUT_GET);
-        return $this->count_users($domain);
+        $db  = rcmail::get_instance()->get_dbh();
+        $res = $db->query("SELECT COUNT(*) AS n FROM users WHERE username LIKE '%@" . $_GET['domain'] . "'");
+        $row = $db->fetch_assoc($res);
+        return (int) ($row['n'] ?? 0);
     }
 }
