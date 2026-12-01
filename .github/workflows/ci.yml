@@ -22,3 +22,40 @@ jobs:
 
       - name: Validate compose file
         run: docker compose --env-file .env -f docker/docker-compose.yml config --quiet
+
+  sast-semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Semgrep scan
+        run: >
+          semgrep scan
+          --config security/semgrep/lab-rules.yml
+          --config p/php
+          --severity ERROR
+          --error
+          --sarif --output semgrep.sarif
+          --metrics=off
+          app/
+
+      - name: Upload SARIF to GitHub Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - name: Keep report as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-report
+          path: semgrep.sarif
