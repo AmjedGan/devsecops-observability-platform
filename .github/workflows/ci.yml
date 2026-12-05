@@ -59,3 +59,45 @@ jobs:
         with:
           name: semgrep-report
           path: semgrep.sarif
+
+  sca-trivy:
+    name: SCA (Trivy dependencies)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Trivy report (SARIF)
+        run: >
+          docker run --rm -v "$PWD:/src" -v trivy-cache:/root/.cache/
+          aquasec/trivy:latest fs
+          --scanners vuln --severity HIGH,CRITICAL
+          --format sarif --output /src/trivy-fs.sarif
+          --exit-code 0 /src/app
+
+      - name: Keep report as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-fs-report
+          path: trivy-fs.sarif
+
+      - name: Trivy gate (fails on HIGH/CRITICAL)
+        run: >
+          docker run --rm -v "$PWD:/src" -v trivy-cache:/root/.cache/
+          aquasec/trivy:latest fs
+          --scanners vuln --severity HIGH,CRITICAL
+          --exit-code 1 /src/app
+
+  scan-image:
+    name: Image scan (Trivy, report only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trivy image report
+        run: >
+          docker run --rm aquasec/trivy:latest image
+          --severity HIGH,CRITICAL --ignore-unfixed
+          --exit-code 0 roundcube/roundcubemail:1.6-fpm-alpine
