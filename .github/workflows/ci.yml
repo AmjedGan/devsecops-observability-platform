@@ -101,3 +101,26 @@ jobs:
           docker run --rm aquasec/trivy:latest image
           --severity HIGH,CRITICAL --ignore-unfixed
           --exit-code 0 roundcube/roundcubemail:1.6.x-fpm-alpine
+
+  secrets-gitleaks:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks scan
+        run: >
+          docker run --rm -v "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:latest detect
+          --source /repo --redact --verbose
+          --report-format sarif --report-path /repo/gitleaks.sarif
+
+      - name: Keep report as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks.sarif
