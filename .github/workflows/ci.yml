@@ -124,3 +124,51 @@ jobs:
         with:
           name: gitleaks-report
           path: gitleaks.sarif
+
+  dast-zap:
+    name: DAST (ZAP baseline)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Start webmail stack
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f docker/docker-compose.yml up -d
+
+      - name: Wait for webmail
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ || true)
+            echo "tentative $i : HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 3
+          done
+          docker compose --env-file .env -f docker/docker-compose.yml logs
+          exit 1
+
+      - name: ZAP baseline scan
+        run: |
+          mkdir -p zap-reports
+          cp security/zap/rules.tsv zap-reports/rules.tsv
+          chmod -R 777 zap-reports
+          rc=0
+          docker run --rm --network webmail-lab_frontend \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://nginx:80 -c rules.tsv -r baseline.html -J baseline.json || rc=$?
+          echo "ZAP exit code: $rc"
+          if [ "$rc" -eq 1 ] || [ "$rc" -ge 3 ]; then exit 1; fi
+          exit 0
+
+      - name: Keep ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: zap-reports/
+
+      - name: Stop stack
+        if: always()
+        run: docker compose --env-file .env -f docker/docker-compose.yml down -v
