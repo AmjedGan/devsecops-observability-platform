@@ -193,3 +193,47 @@ jobs:
             exit 1
           fi
           echo "GATE: PASSED"
+
+  build-image:
+    name: Build and scan image
+    runs-on: ubuntu-latest
+    needs: [security-gate]
+    if: needs.security-gate.result == 'success'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f docker/roundcube/Dockerfile -t roundcube-lab:${{ github.sha }} .
+
+      - name: Trivy scan of built image (report)
+        run: >
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          -v trivy-cache:/root/.cache/
+          aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image
+          --severity CRITICAL --ignore-unfixed --exit-code 0
+          roundcube-lab:${{ github.sha }}
+
+  publish-ghcr:
+    name: Publish to GHCR
+    runs-on: ubuntu-latest
+    needs: [build-image]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Build and push
+        run: |
+          IMAGE=ghcr.io/${{ github.repository_owner }}/roundcube-lab
+          IMAGE=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          docker build -f docker/roundcube/Dockerfile -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+          docker push $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
