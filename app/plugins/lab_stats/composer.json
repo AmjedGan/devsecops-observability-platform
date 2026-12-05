@@ -1,0 +1,7 @@
+{
+    "name": "lab/lab_stats",
+    "description": "Plugin de demonstration (PFE)",
+    "require": {
+        "guzzlehttp/guzzle": "^7.9"
+    }
+}
