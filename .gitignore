@@ -162,3 +162,5 @@ vite.config.ts.timestamp-*
 *.key
 data/
 *.log
+
+zap-reports/
