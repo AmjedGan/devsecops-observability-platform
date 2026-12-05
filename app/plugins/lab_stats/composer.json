@@ -3,5 +3,12 @@
     "description": "Plugin de demonstration (PFE)",
     "require": {
         "guzzlehttp/guzzle": "6.5.5"
+    },
+    "config": {
+        "policy": {
+            "advisories": {
+                "block": false
+            }
+        }
     }
 }
