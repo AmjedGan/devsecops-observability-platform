@@ -1,0 +1,61 @@
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    networks: [monitoring]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro
+    networks: [monitoring]
+    mem_limit: 64m
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks: [monitoring]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:latest
+    command:
+      - --nginx.scrape-uri=http://nginx:8081/stub_status
+    networks: [monitoring, frontend]
+    mem_limit: 32m
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ../monitoring/prometheus/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    networks: [monitoring, frontend]
+    mem_limit: 64m
+    restart: unless-stopped
+
+networks:
+  monitoring:
+
+volumes:
+  prom_data:
