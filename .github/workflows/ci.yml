@@ -172,3 +172,24 @@ jobs:
       - name: Stop stack
         if: always()
         run: docker compose --env-file .env -f docker/docker-compose.yml down -v
+
+  security-gate:
+    name: Security gate
+    runs-on: ubuntu-latest
+    needs: [sast-semgrep, sca-trivy, secrets-gitleaks, dast-zap]
+    if: always()
+    steps:
+      - name: Evaluate results
+        run: |
+          echo "sast=${{ needs.sast-semgrep.result }}"
+          echo "sca=${{ needs.sca-trivy.result }}"
+          echo "secrets=${{ needs.secrets-gitleaks.result }}"
+          echo "dast=${{ needs.dast-zap.result }}"
+          if [ "${{ needs.sast-semgrep.result }}" != "success" ] || \
+             [ "${{ needs.sca-trivy.result }}" != "success" ] || \
+             [ "${{ needs.secrets-gitleaks.result }}" != "success" ] || \
+             [ "${{ needs.dast-zap.result }}" != "success" ]; then
+            echo "GATE: BLOCKED"
+            exit 1
+          fi
+          echo "GATE: PASSED"

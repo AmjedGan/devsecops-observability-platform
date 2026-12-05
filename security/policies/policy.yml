@@ -1,0 +1,29 @@
+# Politique de securite : source unique de verite
+version: 1
+gates:
+  secrets:
+    tool: gitleaks
+    block_on: any
+  sast:
+    tool: semgrep
+    block_on: [ERROR]
+    warn_on: [WARNING]
+  sca_dependencies:
+    tool: trivy
+    block_on: [CRITICAL, HIGH]
+    only_fixed: false
+  image:
+    tool: trivy
+    block_on: [CRITICAL]
+    only_fixed: true
+    mode: report_only   # passera a enforce une fois la baseline connue
+  dast:
+    tool: zap
+    block_on_rules: [10021, 10036, 10037, 10038]
+    warn_on_rules: [20020, 10063, 90004, 10054, 10096]
+    ignore_rules: [10027, 10109, 10049, 10112]
+exceptions:
+  - id: gitleaks-demo-secret
+    tool: gitleaks
+    reason: "Faux secret de demonstration (Phase 8)"
+    expires: 2027-06-30
